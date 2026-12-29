@@ -74,10 +74,19 @@ static void reader_mark(redisReader *reader) {
     if (root != 0 && TYPE(root) == T_ARRAY) rb_gc_mark(root);
 }
 
+static const rb_data_type_t reader_type = {
+	.wrap_struct_name = "hiredis reader",
+	.function = {
+		.dfree = (void (*)(void *))redisReaderFree,
+		.dmark = (void (*)(void *))reader_mark,
+	},
+	.flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
 static VALUE reader_allocate(VALUE klass) {
     redisReader *reader = redisReaderCreate();
     reader->fn = &redisExtReplyObjectFunctions;
-    return Data_Wrap_Struct(klass, reader_mark, redisReaderFree, reader);
+    return TypedData_Wrap_Struct(klass, &reader_type, reader);
 }
 
 static VALUE reader_feed(VALUE klass, VALUE str) {
@@ -86,7 +95,7 @@ static VALUE reader_feed(VALUE klass, VALUE str) {
     if (TYPE(str) != T_STRING)
         rb_raise(rb_eTypeError, "not a string");
 
-    Data_Get_Struct(klass, redisReader, reader);
+    TypedData_Get_Struct(klass, redisReader, &reader_type, reader);
     redisReaderFeed(reader,RSTRING_PTR(str),(size_t)RSTRING_LEN(str));
     return INT2NUM(0);
 }
@@ -95,7 +104,7 @@ static VALUE reader_gets(VALUE klass) {
     redisReader *reader;
     volatile VALUE reply;
 
-    Data_Get_Struct(klass, redisReader, reader);
+    TypedData_Get_Struct(klass, redisReader, &reader_type, reader);
     if (redisReaderGetReply(reader,(void**)&reply) != REDIS_OK)
         rb_raise(rb_eRuntimeError,"%s",reader->errstr);
 

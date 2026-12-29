@@ -66,11 +66,20 @@ static void parent_context_raise(redisParentContext *pc) {
     }
 }
 
+static const rb_data_type_t parent_context_type = {
+	.wrap_struct_name = "hiredis parent context",
+	.function = {
+		.dfree = (void (*)(void *))parent_context_free,
+		.dmark = (void (*)(void *))parent_context_mark,
+	},
+	.flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
 static VALUE connection_parent_context_alloc(VALUE klass) {
     redisParentContext *pc = malloc(sizeof(*pc));
     pc->context = NULL;
     pc->timeout = NULL;
-    return Data_Wrap_Struct(klass, parent_context_mark, parent_context_free, pc);
+    return TypedData_Wrap_Struct(klass, &parent_context_type, pc);
 }
 
 
@@ -174,7 +183,7 @@ static VALUE connection_generic_connect(VALUE self, redisContext *c, VALUE arg_t
     int optval = 0;
     socklen_t optlen = sizeof(optval);
 
-    Data_Get_Struct(self,redisParentContext,pc);
+    TypedData_Get_Struct(self,redisParentContext,&parent_context_type,pc);
 
     if (c->err) {
         char buf[1024];
@@ -288,7 +297,7 @@ static VALUE connection_connect_unix(int argc, VALUE *argv, VALUE self) {
 
 static VALUE connection_is_connected(VALUE self) {
     redisParentContext *pc;
-    Data_Get_Struct(self,redisParentContext,pc);
+    TypedData_Get_Struct(self,redisParentContext,&parent_context_type,pc);
     if (pc->context && !pc->context->err)
         return Qtrue;
     else
@@ -297,7 +306,7 @@ static VALUE connection_is_connected(VALUE self) {
 
 static VALUE connection_disconnect(VALUE self) {
     redisParentContext *pc;
-    Data_Get_Struct(self,redisParentContext,pc);
+    TypedData_Get_Struct(self,redisParentContext,&parent_context_type,pc);
     if (!pc->context)
         rb_raise(rb_eRuntimeError,"%s","not connected");
     parent_context_try_free(pc);
@@ -316,7 +325,7 @@ static VALUE connection_write(VALUE self, VALUE command) {
     if (TYPE(command) != T_ARRAY)
         rb_raise(rb_eArgError,"%s","not an array");
 
-    Data_Get_Struct(self,redisParentContext,pc);
+    TypedData_Get_Struct(self,redisParentContext,&parent_context_type,pc);
     if (!pc->context)
         rb_raise(rb_eRuntimeError,"%s","not connected");
 
@@ -342,7 +351,7 @@ static VALUE connection_flush(VALUE self) {
     redisContext *c;
     int wdone = 0;
 
-    Data_Get_Struct(self,redisParentContext,pc);
+    TypedData_Get_Struct(self,redisParentContext,&parent_context_type,pc);
     if (!pc->context)
         rb_raise(rb_eRuntimeError, "not connected");
 
@@ -451,7 +460,7 @@ static VALUE connection_read(VALUE self) {
     redisParentContext *pc;
     volatile VALUE reply;
 
-    Data_Get_Struct(self,redisParentContext,pc);
+    TypedData_Get_Struct(self,redisParentContext,&parent_context_type,pc);
     if (!pc->context)
         rb_raise(rb_eRuntimeError, "not connected");
 
@@ -465,7 +474,7 @@ static VALUE connection_set_timeout(VALUE self, VALUE usecs) {
     redisParentContext *pc;
     struct timeval *ptr;
 
-    Data_Get_Struct(self,redisParentContext,pc);
+    TypedData_Get_Struct(self,redisParentContext,&parent_context_type,pc);
 
     if (NUM2INT(usecs) < 0) {
         rb_raise(rb_eArgError, "timeout cannot be negative");
@@ -489,7 +498,7 @@ static VALUE connection_set_timeout(VALUE self, VALUE usecs) {
 static VALUE connection_fileno(VALUE self) {
     redisParentContext *pc;
 
-    Data_Get_Struct(self,redisParentContext,pc);
+    TypedData_Get_Struct(self,redisParentContext,&parent_context_type,pc);
 
     if (!pc->context)
         rb_raise(rb_eRuntimeError, "not connected");
