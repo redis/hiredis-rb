@@ -9,6 +9,7 @@ Gem::Specification.new do |s|
   s.license = 'BSD-3-Clause'
   s.summary = "Ruby wrapper for hiredis (protocol serialization/deserialization and blocking I/O)"
   s.description = s.summary
+  s.required_ruby_version = '>= 1.9.2'
 
   s.require_path = "lib"
   s.files = []
